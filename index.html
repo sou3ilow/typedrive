@@ -347,11 +347,16 @@ const ANSI = {
         item: { src: 'assets/audio/se_piriiin.mp3', volume: 0.34, minGap: 0 }
       };
       const sfxBases = {};
+      const sfxDisabled = {};
       const sfxLastFrame = { normal: -9999, laser: -9999, homing: -9999, bomb: -9999, item: -9999 };
       const bgm = new Audio('assets/audio/chess.mp3');
       bgm.loop = true;
       bgm.volume = 0.32;
       let bgmStarted = false;
+      let bgmDisabled = false;
+      bgm.addEventListener('error', () => {
+        bgmDisabled = true;
+      }, { once: true });
       const MOVE_RADIUS = 90;
       const JOYSTICK_UI_RADIUS = 44;
       const JOYSTICK_KNOB = 13;
@@ -1334,23 +1339,34 @@ const ANSI = {
       function playSfx(name) {
         const def = sfxDefs[name];
         if (!def) return;
+        if (sfxDisabled[name]) return;
         if (state.frame - (sfxLastFrame[name] || -9999) < def.minGap) return;
         sfxLastFrame[name] = state.frame;
         if (!sfxBases[name]) {
           const base = new Audio(def.src);
           base.preload = 'auto';
+          base.addEventListener('error', () => {
+            sfxDisabled[name] = true;
+            sfxBases[name] = null;
+          }, { once: true });
           sfxBases[name] = base;
         }
+        if (!sfxBases[name]) return;
         const audio = sfxBases[name].cloneNode();
         audio.volume = def.volume;
-        audio.play().catch(() => {});
+        audio.play().catch(() => {
+          sfxDisabled[name] = true;
+          sfxBases[name] = null;
+        });
       }
 
       function ensureBgm() {
+        if (bgmDisabled) return;
         if (bgmStarted) return;
         bgmStarted = true;
         bgm.play().catch(() => {
           bgmStarted = false;
+          bgmDisabled = true;
         });
       }
 
